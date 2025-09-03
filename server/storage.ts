@@ -1,5 +1,6 @@
-import { type Budget, type InsertBudget, type Transaction, type InsertTransaction, type Income, type InsertIncome } from "@shared/schema";
-import { randomUUID } from "crypto";
+import { type Budget, type InsertBudget, type Transaction, type InsertTransaction, type Income, type InsertIncome, budgets, transactions, incomes } from "@shared/schema";
+import { db } from "./db";
+import { eq } from "drizzle-orm";
 
 export interface IStorage {
   // Budget operations
@@ -22,78 +23,61 @@ export interface IStorage {
   deleteIncome(id: string): Promise<boolean>;
 }
 
-export class MemStorage implements IStorage {
-  private budgets: Map<string, Budget>;
-  private transactions: Map<string, Transaction>;
-  private incomes: Map<string, Income>;
-
-  constructor() {
-    this.budgets = new Map();
-    this.transactions = new Map();
-    this.incomes = new Map();
-  }
-
+export class DatabaseStorage implements IStorage {
   // Budget operations
   async getBudgets(): Promise<Budget[]> {
-    return Array.from(this.budgets.values());
+    return await db.select().from(budgets);
   }
 
   async getBudget(id: string): Promise<Budget | undefined> {
-    return this.budgets.get(id);
+    const [budget] = await db.select().from(budgets).where(eq(budgets.id, id));
+    return budget || undefined;
   }
 
   async createBudget(insertBudget: InsertBudget): Promise<Budget> {
-    const id = randomUUID();
-    const budget: Budget = {
-      ...insertBudget,
-      id,
-      allocated: insertBudget.allocated || "0",
-      spent: insertBudget.spent || "0",
-      icon: insertBudget.icon || "fas fa-folder",
-      createdAt: new Date(),
-    };
-    this.budgets.set(id, budget);
+    const [budget] = await db
+      .insert(budgets)
+      .values(insertBudget)
+      .returning();
     return budget;
   }
 
   async updateBudget(id: string, updates: Partial<Budget>): Promise<Budget | undefined> {
-    const budget = this.budgets.get(id);
-    if (!budget) return undefined;
-
-    const updatedBudget = { ...budget, ...updates };
-    this.budgets.set(id, updatedBudget);
-    return updatedBudget;
+    const [budget] = await db
+      .update(budgets)
+      .set(updates)
+      .where(eq(budgets.id, id))
+      .returning();
+    return budget || undefined;
   }
 
   async deleteBudget(id: string): Promise<boolean> {
-    return this.budgets.delete(id);
+    const result = await db.delete(budgets).where(eq(budgets.id, id));
+    return (result.rowCount ?? 0) > 0;
   }
 
   // Transaction operations
   async getTransactions(): Promise<Transaction[]> {
-    return Array.from(this.transactions.values()).sort(
-      (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
-    );
+    return await db.select().from(transactions).orderBy(transactions.createdAt);
   }
 
   async getTransactionsByBudget(budgetId: string): Promise<Transaction[]> {
-    return Array.from(this.transactions.values())
-      .filter(t => t.budgetId === budgetId)
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    return await db
+      .select()
+      .from(transactions)
+      .where(eq(transactions.budgetId, budgetId))
+      .orderBy(transactions.createdAt);
   }
 
   async createTransaction(insertTransaction: InsertTransaction): Promise<Transaction> {
-    const id = randomUUID();
-    const transaction: Transaction = {
-      ...insertTransaction,
-      id,
-      createdAt: new Date(),
-    };
-    this.transactions.set(id, transaction);
+    const [transaction] = await db
+      .insert(transactions)
+      .values(insertTransaction)
+      .returning();
 
     // Update budget spent amount if it's an expense
     if (transaction.type === 'expense') {
-      const budget = this.budgets.get(transaction.budgetId);
+      const budget = await this.getBudget(transaction.budgetId);
       if (budget) {
         const currentSpent = parseFloat(budget.spent);
         const transactionAmount = parseFloat(transaction.amount);
@@ -106,12 +90,12 @@ export class MemStorage implements IStorage {
   }
 
   async deleteTransaction(id: string): Promise<boolean> {
-    const transaction = this.transactions.get(id);
+    const [transaction] = await db.select().from(transactions).where(eq(transactions.id, id));
     if (!transaction) return false;
 
     // Update budget spent amount if it's an expense
     if (transaction.type === 'expense') {
-      const budget = this.budgets.get(transaction.budgetId);
+      const budget = await this.getBudget(transaction.budgetId);
       if (budget) {
         const currentSpent = parseFloat(budget.spent);
         const transactionAmount = parseFloat(transaction.amount);
@@ -120,40 +104,36 @@ export class MemStorage implements IStorage {
       }
     }
 
-    return this.transactions.delete(id);
+    const result = await db.delete(transactions).where(eq(transactions.id, id));
+    return (result.rowCount ?? 0) > 0;
   }
 
   // Income operations
   async getIncomes(): Promise<Income[]> {
-    return Array.from(this.incomes.values()).sort(
-      (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
-    );
+    return await db.select().from(incomes).orderBy(incomes.createdAt);
   }
 
   async createIncome(insertIncome: InsertIncome): Promise<Income> {
-    const id = randomUUID();
-    const income: Income = {
-      ...insertIncome,
-      id,
-      allocated: insertIncome.allocated || "0",
-      createdAt: new Date(),
-    };
-    this.incomes.set(id, income);
+    const [income] = await db
+      .insert(incomes)
+      .values(insertIncome)
+      .returning();
     return income;
   }
 
   async updateIncome(id: string, updates: Partial<Income>): Promise<Income | undefined> {
-    const income = this.incomes.get(id);
-    if (!income) return undefined;
-
-    const updatedIncome = { ...income, ...updates };
-    this.incomes.set(id, updatedIncome);
-    return updatedIncome;
+    const [income] = await db
+      .update(incomes)
+      .set(updates)
+      .where(eq(incomes.id, id))
+      .returning();
+    return income || undefined;
   }
 
   async deleteIncome(id: string): Promise<boolean> {
-    return this.incomes.delete(id);
+    const result = await db.delete(incomes).where(eq(incomes.id, id));
+    return (result.rowCount ?? 0) > 0;
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
