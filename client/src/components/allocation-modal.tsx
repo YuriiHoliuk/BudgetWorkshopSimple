@@ -15,7 +15,7 @@ import type { Budget, Income } from "@shared/schema";
 const incomeSchema = z.object({
   amount: z.string().regex(/^\d+(\.\d{1,2})?$/, "Invalid amount format"),
   description: z.string().min(1, "Description is required"),
-  date: z.string().optional()
+  date: z.string().min(1, "Date is required")
 });
 
 type IncomeFormData = z.infer<typeof incomeSchema>;
@@ -219,12 +219,13 @@ export default function AllocationModal({
               </div>
 
               <div>
-                <Label htmlFor="date" className="block text-sm font-medium text-foreground mb-2">Date</Label>
+                <Label htmlFor="date" className="block text-sm font-medium text-foreground mb-2">Date *</Label>
                 <Input
                   {...register("date")}
                   type="date"
                   data-testid="input-income-date"
                 />
+                {errors.date && <p className="text-destructive text-xs mt-1">{errors.date.message}</p>}
               </div>
             </div>
 
