@@ -70,7 +70,7 @@ export default function AllocationModal({
       await apiRequest('POST', '/api/incomes', {
         amount: data.amount,
         description: data.description,
-        date: incomeDate.toISOString(),
+        date: incomeDate,
         allocated: "0"
       });
     },
