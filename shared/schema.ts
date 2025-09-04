@@ -41,11 +41,15 @@ export const insertBudgetSchema = createInsertSchema(budgets).omit({
 export const insertTransactionSchema = createInsertSchema(transactions).omit({
   id: true,
   createdAt: true,
+}).extend({
+  date: z.string().transform((str) => new Date(str)),
 });
 
 export const insertIncomeSchema = createInsertSchema(incomes).omit({
   id: true,
   createdAt: true,
+}).extend({
+  date: z.string().transform((str) => new Date(str)),
 });
 
 export const updateBudgetAllocationSchema = z.object({

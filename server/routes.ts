@@ -21,6 +21,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const budget = await storage.createBudget(validatedData);
       res.status(201).json(budget);
     } catch (error) {
+      console.error('Budget creation error:', error);
       if (error instanceof z.ZodError) {
         res.status(400).json({ message: "Invalid budget data", errors: error.errors });
       } else {
@@ -132,10 +133,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/incomes", async (req, res) => {
     try {
+      console.log('Income request body:', req.body);
       const validatedData = insertIncomeSchema.parse(req.body);
       const income = await storage.createIncome(validatedData);
       res.status(201).json(income);
     } catch (error) {
+      console.error('Income creation error:', error);
       if (error instanceof z.ZodError) {
         res.status(400).json({ message: "Invalid income data", errors: error.errors });
       } else {

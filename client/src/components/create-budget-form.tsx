@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
+import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Plus } from "lucide-react";
@@ -43,11 +43,15 @@ export default function CreateBudgetForm({ onBudgetCreated }: CreateBudgetFormPr
   const { toast } = useToast();
   const queryClient = useQueryClient();
   
-  const { register, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm<BudgetFormData>({
+  const { register, handleSubmit, reset, control, watch, formState: { errors } } = useForm<BudgetFormData>({
     resolver: zodResolver(budgetSchema),
     defaultValues: {
+      name: "",
+      type: undefined as any,
+      limit: "",
       icon: "fas fa-folder"
-    }
+    },
+    mode: "onSubmit"
   });
 
   const selectedType = watch("type");
@@ -104,16 +108,22 @@ export default function CreateBudgetForm({ onBudgetCreated }: CreateBudgetFormPr
 
           <div>
             <Label htmlFor="type" className="block text-sm font-medium text-foreground mb-2">Budget Type</Label>
-            <Select onValueChange={(value) => setValue("type", value as "monthly" | "yearly" | "one-time")} value={selectedType}>
-              <SelectTrigger data-testid="select-budget-type">
-                <SelectValue placeholder="Select type..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="monthly">Monthly</SelectItem>
-                <SelectItem value="yearly">Yearly</SelectItem>
-                <SelectItem value="one-time">One-time</SelectItem>
-              </SelectContent>
-            </Select>
+            <Controller
+              name="type"
+              control={control}
+              render={({ field }) => (
+                <Select onValueChange={field.onChange} value={field.value}>
+                  <SelectTrigger data-testid="select-budget-type">
+                    <SelectValue placeholder="Select type..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="monthly">Monthly</SelectItem>
+                    <SelectItem value="yearly">Yearly</SelectItem>
+                    <SelectItem value="one-time">One-time</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            />
             {errors.type && <p className="text-destructive text-xs mt-1">{errors.type.message}</p>}
           </div>
 
@@ -135,21 +145,37 @@ export default function CreateBudgetForm({ onBudgetCreated }: CreateBudgetFormPr
 
           <div>
             <Label htmlFor="icon" className="block text-sm font-medium text-foreground mb-2">Category</Label>
-            <Select onValueChange={(value) => setValue("icon", value)} value={selectedIcon}>
-              <SelectTrigger data-testid="select-budget-icon">
-                <SelectValue placeholder="Select category..." />
-              </SelectTrigger>
-              <SelectContent>
-                {BUDGET_ICONS.map((iconOption) => (
-                  <SelectItem key={iconOption.value} value={iconOption.value}>
-                    <span className="flex items-center space-x-2">
-                      <span>{iconOption.icon}</span>
-                      <span>{iconOption.label}</span>
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Controller
+              name="icon"
+              control={control}
+              render={({ field }) => (
+                <Select onValueChange={field.onChange} value={field.value}>
+                  <SelectTrigger data-testid="select-budget-icon">
+                    <SelectValue placeholder="Select category...">
+                      {field.value && (() => {
+                        const selected = BUDGET_ICONS.find(i => i.value === field.value);
+                        return selected ? (
+                          <span className="flex items-center space-x-2">
+                            <span>{selected.icon}</span>
+                            <span>{selected.label}</span>
+                          </span>
+                        ) : null;
+                      })()}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {BUDGET_ICONS.map((iconOption) => (
+                      <SelectItem key={iconOption.value} value={iconOption.value}>
+                        <span className="flex items-center space-x-2">
+                          <span>{iconOption.icon}</span>
+                          <span>{iconOption.label}</span>
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
           </div>
 
           <div className="flex items-end">
