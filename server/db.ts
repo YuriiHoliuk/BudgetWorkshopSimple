@@ -1,9 +1,4 @@
-import { Pool, neonConfig } from '@neondatabase/serverless';
-import { drizzle } from 'drizzle-orm/neon-serverless';
-import ws from "ws";
 import * as schema from "@shared/schema";
-
-neonConfig.webSocketConstructor = ws;
 
 if (!process.env.DATABASE_URL) {
   throw new Error(
@@ -11,5 +6,28 @@ if (!process.env.DATABASE_URL) {
   );
 }
 
-export const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-export const db = drizzle({ client: pool, schema });
+// Use Neon driver for Replit/serverless, regular postgres driver for local
+const isReplit = process.env.REPLIT || process.env.REPL_ID;
+const isNeonUrl = process.env.DATABASE_URL.includes('neon');
+
+let db: any;
+
+if (isReplit || isNeonUrl) {
+  // Use Neon driver for Replit or Neon databases
+  const { Pool, neonConfig } = await import('@neondatabase/serverless');
+  const { drizzle } = await import('drizzle-orm/neon-serverless');
+  const ws = await import('ws');
+  
+  neonConfig.webSocketConstructor = ws.default;
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  db = drizzle({ client: pool, schema });
+} else {
+  // Use regular postgres driver for local development
+  const postgres = (await import('postgres')).default;
+  const { drizzle } = await import('drizzle-orm/postgres-js');
+  
+  const sql = postgres(process.env.DATABASE_URL);
+  db = drizzle(sql, { schema });
+}
+
+export { db };
