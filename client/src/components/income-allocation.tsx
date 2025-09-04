@@ -1,6 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Info, PieChart, Banknote } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import type { Budget } from "@shared/schema";
 
 interface IncomeAllocationProps {
   onAddIncomeClick: () => void;
@@ -16,10 +19,169 @@ interface DashboardStats {
   budgetCount: number;
 }
 
-export default function IncomeAllocation({ onAddIncomeClick }: IncomeAllocationProps) {
+export default function IncomeAllocation({ onAddIncomeClick, onAllocationUpdated }: IncomeAllocationProps) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  
   const { data: stats } = useQuery<DashboardStats>({
     queryKey: ['/api/dashboard/stats']
   });
+  
+  const { data: budgets = [] } = useQuery<Budget[]>({
+    queryKey: ['/api/budgets']
+  });
+
+  const updateAllocationMutation = useMutation({
+    mutationFn: async ({ budgetId, amount }: { budgetId: string; amount: string }) => {
+      await apiRequest('PATCH', `/api/budgets/${budgetId}/allocate`, {
+        budgetId,
+        amount
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/budgets'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
+    }
+  });
+
+  const handleAutoFillLastMonth = async () => {
+    const available = parseFloat(stats?.availableToAllocate || '0');
+    if (available <= 0) {
+      toast({
+        title: "No income available",
+        description: "Add income before allocating to budgets",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    // For now, allocate based on current limits as a proxy for last month
+    // In a real app, we'd fetch last month's allocation data
+    const totalLimits = budgets.reduce((sum, b) => sum + parseFloat(b.limit), 0);
+    if (totalLimits === 0) {
+      toast({
+        title: "No budget limits set",
+        description: "Set budget limits before using auto-fill",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    try {
+      for (const budget of budgets) {
+        const ratio = parseFloat(budget.limit) / totalLimits;
+        const allocation = Math.min(available * ratio, parseFloat(budget.limit));
+        await updateAllocationMutation.mutateAsync({
+          budgetId: budget.id,
+          amount: allocation.toFixed(2)
+        });
+      }
+      onAllocationUpdated();
+      toast({
+        title: "Success",
+        description: "Budgets allocated based on limits"
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to allocate budgets",
+        variant: "destructive"
+      });
+    }
+  };
+
+  const handleEqualDistribution = async () => {
+    const available = parseFloat(stats?.availableToAllocate || '0');
+    if (available <= 0) {
+      toast({
+        title: "No income available",
+        description: "Add income before allocating to budgets",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    if (budgets.length === 0) {
+      toast({
+        title: "No budgets",
+        description: "Create budgets before allocating",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    const amountPerBudget = available / budgets.length;
+    
+    try {
+      for (const budget of budgets) {
+        const allocation = Math.min(amountPerBudget, parseFloat(budget.limit));
+        await updateAllocationMutation.mutateAsync({
+          budgetId: budget.id,
+          amount: allocation.toFixed(2)
+        });
+      }
+      onAllocationUpdated();
+      toast({
+        title: "Success",
+        description: "Income distributed equally across all budgets"
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to allocate budgets",
+        variant: "destructive"
+      });
+    }
+  };
+
+  const handlePriorityFirst = async () => {
+    const available = parseFloat(stats?.availableToAllocate || '0');
+    if (available <= 0) {
+      toast({
+        title: "No income available",
+        description: "Add income before allocating to budgets",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    // Priority order: monthly > yearly > one-time
+    const priorityOrder = ['monthly', 'yearly', 'one-time'];
+    const sortedBudgets = [...budgets].sort((a, b) => {
+      const aIndex = priorityOrder.indexOf(a.type);
+      const bIndex = priorityOrder.indexOf(b.type);
+      return aIndex - bIndex;
+    });
+
+    let remainingAmount = available;
+    
+    try {
+      for (const budget of sortedBudgets) {
+        if (remainingAmount <= 0) break;
+        
+        const limit = parseFloat(budget.limit);
+        const allocation = Math.min(remainingAmount, limit);
+        
+        await updateAllocationMutation.mutateAsync({
+          budgetId: budget.id,
+          amount: allocation.toFixed(2)
+        });
+        
+        remainingAmount -= allocation;
+      }
+      onAllocationUpdated();
+      toast({
+        title: "Success",
+        description: "Budgets allocated by priority (Monthly > Yearly > One-time)"
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to allocate budgets",
+        variant: "destructive"
+      });
+    }
+  };
 
   return (
     <div className="mb-8" data-testid="income-allocation-section">
@@ -77,6 +239,8 @@ export default function IncomeAllocation({ onAddIncomeClick }: IncomeAllocationP
               variant="outline" 
               size="sm"
               data-testid="button-auto-fill"
+              onClick={handleAutoFillLastMonth}
+              disabled={updateAllocationMutation.isPending}
             >
               Auto-fill Last Month
             </Button>
@@ -84,6 +248,8 @@ export default function IncomeAllocation({ onAddIncomeClick }: IncomeAllocationP
               variant="outline" 
               size="sm"
               data-testid="button-equal-distribution"
+              onClick={handleEqualDistribution}
+              disabled={updateAllocationMutation.isPending}
             >
               Equal Distribution
             </Button>
@@ -91,6 +257,8 @@ export default function IncomeAllocation({ onAddIncomeClick }: IncomeAllocationP
               variant="outline" 
               size="sm"
               data-testid="button-priority-first"
+              onClick={handlePriorityFirst}
+              disabled={updateAllocationMutation.isPending}
             >
               Priority First
             </Button>

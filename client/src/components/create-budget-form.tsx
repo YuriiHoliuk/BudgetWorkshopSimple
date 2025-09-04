@@ -92,10 +92,11 @@ export default function CreateBudgetForm({ onBudgetCreated }: CreateBudgetFormPr
   };
 
   return (
-    <div className="mt-8" data-testid="create-budget-form">
+    <div className="mb-8" data-testid="create-budget-form">
       <div className="bg-card rounded-lg border border-border p-6 shadow-sm">
         <h3 className="text-lg font-semibold text-foreground mb-4">Create New Budget</h3>
-        <form onSubmit={handleSubmit(onSubmit)} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <div>
             <Label htmlFor="name" className="block text-sm font-medium text-foreground mb-2">Budget Name</Label>
             <Input
@@ -103,7 +104,9 @@ export default function CreateBudgetForm({ onBudgetCreated }: CreateBudgetFormPr
               placeholder="e.g., Vacation Fund"
               data-testid="input-budget-name"
             />
-            {errors.name && <p className="text-destructive text-xs mt-1">{errors.name.message}</p>}
+            <div className="h-4">
+              {errors.name && <p className="text-destructive text-xs mt-1">{errors.name.message}</p>}
+            </div>
           </div>
 
           <div>
@@ -124,7 +127,9 @@ export default function CreateBudgetForm({ onBudgetCreated }: CreateBudgetFormPr
                 </Select>
               )}
             />
-            {errors.type && <p className="text-destructive text-xs mt-1">{errors.type.message}</p>}
+            <div className="h-4">
+              {errors.type && <p className="text-destructive text-xs mt-1">{errors.type.message}</p>}
+            </div>
           </div>
 
           <div>
@@ -140,7 +145,9 @@ export default function CreateBudgetForm({ onBudgetCreated }: CreateBudgetFormPr
                 data-testid="input-budget-limit"
               />
             </div>
-            {errors.limit && <p className="text-destructive text-xs mt-1">{errors.limit.message}</p>}
+            <div className="h-4">
+              {errors.limit && <p className="text-destructive text-xs mt-1">{errors.limit.message}</p>}
+            </div>
           </div>
 
           <div>
@@ -177,11 +184,11 @@ export default function CreateBudgetForm({ onBudgetCreated }: CreateBudgetFormPr
               )}
             />
           </div>
-
-          <div className="flex items-end">
+          </div>
+          <div className="flex justify-end">
             <Button
               type="submit"
-              className="w-full bg-secondary text-secondary-foreground hover:bg-secondary/90"
+              className="bg-secondary text-secondary-foreground hover:bg-secondary/90"
               disabled={createBudgetMutation.isPending}
               data-testid="button-create-budget"
             >

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Wallet, Bell, Plus } from "lucide-react";
+import { Wallet, Bell } from "lucide-react";
 import IncomeAllocation from "@/components/income-allocation";
 import BudgetCard from "@/components/budget-card";
 import QuickAddExpense from "@/components/quick-add-expense";
@@ -87,19 +87,13 @@ export default function Dashboard() {
           onAllocationUpdated={handleAllocationUpdated}
         />
 
+        {/* Create Budget Form */}
+        <CreateBudgetForm onBudgetCreated={handleBudgetCreated} />
+
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Budgets List */}
           <div className="lg:col-span-2">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-semibold text-foreground">Active Budgets</h2>
-              <button 
-                className="bg-secondary text-secondary-foreground px-4 py-2 rounded-md hover:bg-secondary/90 transition-colors font-medium"
-                data-testid="button-new-budget"
-              >
-                <Plus className="w-4 h-4 mr-2 inline" />
-                New Budget
-              </button>
-            </div>
+            <h2 className="text-xl font-semibold text-foreground mb-6">Active Budgets</h2>
 
             <div className="space-y-4" data-testid="budgets-list">
               {budgets.length === 0 ? (
@@ -130,9 +124,6 @@ export default function Dashboard() {
             <MonthlyOverview />
           </div>
         </div>
-
-        {/* Create Budget Form */}
-        <CreateBudgetForm onBudgetCreated={handleBudgetCreated} />
       </main>
 
       {/* Modals */}

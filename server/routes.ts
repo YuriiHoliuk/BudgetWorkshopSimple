@@ -50,6 +50,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.patch("/api/budgets/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { name, limit } = req.body;
+      
+      const updateData: any = {};
+      if (name !== undefined) updateData.name = name;
+      if (limit !== undefined) updateData.limit = limit;
+      
+      const budget = await storage.updateBudget(id, updateData);
+      if (!budget) {
+        return res.status(404).json({ message: "Budget not found" });
+      }
+      
+      res.json(budget);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update budget" });
+    }
+  });
+
   app.delete("/api/budgets/:id", async (req, res) => {
     try {
       const { id } = req.params;
@@ -159,8 +179,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const totalIncomeAllocated = incomes.reduce((sum, income) => sum + parseFloat(income.allocated), 0);
       const availableToAllocate = totalIncome - totalIncomeAllocated;
       
-      // Calculate budget health
-      let budgetHealth = "good";
+      // Calculate budget health for zero-based budgeting
+      let budgetHealth = "warning"; // Default to warning
       const overBudgetCount = budgets.filter(b => parseFloat(b.spent) > parseFloat(b.allocated)).length;
       const nearLimitCount = budgets.filter(b => {
         const spent = parseFloat(b.spent);
@@ -168,10 +188,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return spent > allocated * 0.8 && spent <= allocated;
       }).length;
       
+      // Zero-based budgeting: only "good" when all income is allocated
       if (overBudgetCount > 0) {
         budgetHealth = "over";
-      } else if (nearLimitCount > budgets.length * 0.5) {
+      } else if (availableToAllocate > 0.01) {
+        // Still have unallocated income - not following zero-based budgeting
         budgetHealth = "warning";
+      } else if (nearLimitCount > budgets.length * 0.5 && budgets.length > 0) {
+        // Many budgets near their limits
+        budgetHealth = "warning";
+      } else if (totalIncome > 0 && Math.abs(totalIncome - totalAllocated) < 0.01) {
+        // All income is allocated (within rounding error) - this is good!
+        budgetHealth = "good";
       }
       
       res.json({
